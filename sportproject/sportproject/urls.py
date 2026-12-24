@@ -25,10 +25,15 @@ urlpatterns = [
     path('admin/', admin.site.urls),
 
     path("register/", views.register),
+    # path("save_personal_details/", views.save_personal_details),
     path("login/", views.login),
     path('profile/<str:username>/',views.profile),
-    path('logout/', views.logout, name='logout'),
-    path('profile_update/<str:username>/', views.profile_update, name='profile_update'),
-
-]
+    path('logout/', views.logout),
+    path('profile_update/<str:username>/', views.profile_update,),
+    path("add_venue/", views.add_venue),
+    path("view_venues/", views.view_venues),
+    path("update_venue/", views.update_venue),
+    path("delete_venue/", views.delete_venue),
+    path("upload_venue_photos/", views.upload_venue_photos),
+    path("owner_dashboard/", views.owner_dashboard),]
 

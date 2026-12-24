@@ -21,4 +21,14 @@ db = client["user_database"]
 
 users_collection = db["users"]
 
+roles_collection = db["roles"]
+
+user_roles_collection = db["user_roles"]
+
+permissions_collection = db["permissions"]
+
+role_permissions_collection = db["role_permissions"]
+
+venues_collection = db["venues"]
+
 print("MongoDB Atlas Connected Successfully!")
