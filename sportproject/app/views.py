@@ -354,6 +354,33 @@ def login(request):
             "error": str(e)
         }, status=500)
 
+
+
+# LOGOUT
+@csrf_exempt
+def logout(request):
+
+    if request.method != "POST":
+        return JsonResponse({
+            "error": "POST method required"
+        }, status=405)
+
+    if request.session.get("user_id"):
+
+        username = request.session.get("username")
+
+        request.session.flush()
+
+        return JsonResponse({
+            "message": "Logout Successfully",
+            "username": username
+        })
+
+    return JsonResponse({
+        "message": "User Not Logged In"
+    }, status=401)
+
+
 # PROFILE
 @csrf_exempt
 def profile(request, username):
