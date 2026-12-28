@@ -36,7 +36,6 @@ urlpatterns = [
     path("upload_venue_photos/", views.upload_venue_photos),
     path("edit_venue_photos/", views.edit_venue_photos),
     path("delete_venue_photos/", views.delete_venue_photos),
-    path("owner_dashboard/", views.owner_dashboard),
-    
+path('owner_dashboard/', views.owner_dashboard),    
     ]
 

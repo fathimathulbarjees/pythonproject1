@@ -1210,8 +1210,7 @@ def delete_venue_photos(request):
         
         
         
-        
-        
+     # OWNER DASHBOARD
 @csrf_exempt
 def owner_dashboard(request):
 
@@ -1236,25 +1235,49 @@ def owner_dashboard(request):
         }, status=405)
 
     try:
+
         # 4. Get owner's venues
         venues = list(venues_collection.find({
             "owner_id": user_id
         }))
 
-        # 5. Convert ObjectId
+        venue_list = []
+
+        # 5. Convert MongoDB data
         for venue in venues:
-            venue["_id"] = str(venue["_id"])
+
+            venue_list.append({
+                "venue_id": str(venue["_id"]),
+                "venue_name": venue.get("venue_name"),
+                "location": venue.get("location"),
+                "description": venue.get("description"),
+                "court_count": venue.get("court_count"),
+                "opening_time": venue.get("opening_time"),
+                "closing_time": venue.get("closing_time"),
+                "hourly_price": venue.get("hourly_price"),
+                "latitude": venue.get("latitude"),
+                "longitude": venue.get("longitude")
+            })
 
         # 6. Count total venues
-        total_venues = len(venues)
+        total_venues = len(venue_list)
 
+        # 7. Count total courts
+        total_courts = sum(
+            venue.get("court_count") or 0
+            for venue in venue_list
+        )
+
+        # 8. Return dashboard
         return JsonResponse({
             "message": "Owner Dashboard fetched successfully",
             "total_venues": total_venues,
-            "venues": venues
+            "total_courts": total_courts,
+            "venues": venue_list
         }, status=200)
 
     except Exception as e:
+
         return JsonResponse({
             "error": str(e)
-        }, status=500)        
+        }, status=500)
