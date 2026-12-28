@@ -354,7 +354,6 @@ def login(request):
             "error": str(e)
         }, status=500)
 
-
 # PROFILE
 @csrf_exempt
 def profile(request, username):
@@ -367,7 +366,12 @@ def profile(request, username):
     try:
         user_data = users_collection.find_one(
             {"username": username},
-            {"password": 0}
+            {
+                "password": 0,
+                "registration_status": 0,
+                "completed_fields": 0,
+                "current_field": 0
+            }
         )
 
         if user_data:
@@ -380,86 +384,6 @@ def profile(request, username):
         return JsonResponse({
             "message": "User not found"
         }, status=404)
-
-    except Exception as e:
-        return JsonResponse({
-            "error": str(e)
-        }, status=500)
-
-
-# LOGOUT
-@csrf_exempt
-def logout(request):
-
-    if request.method != "POST":
-        return JsonResponse({
-            "error": "POST method required"
-        }, status=405)
-
-    if request.session.get("user_id"):
-
-        username = request.session.get("username")
-
-        request.session.flush()
-
-        return JsonResponse({
-            "message": "Logout Successfully",
-            "username": username
-        })
-
-    return JsonResponse({
-        "message": "User Not Logged In"
-    }, status=401)
-
-
-# PROFILE UPDATE
-@csrf_exempt
-def profile_update(request, username):
-
-    if request.method != "PUT":
-        return JsonResponse({
-            "error": "PUT method required"
-        }, status=405)
-
-    try:
-        # Check login session
-        user_id = request.session.get("user_id")
-
-        if not user_id:
-            return JsonResponse({
-                "error": "Please login first"
-            }, status=401)
-
-        # Only update the logged-in user's profile
-        data = json.loads(request.body)
-
-        # Do not allow changing password or MongoDB ID here
-        data.pop("password", None)
-        data.pop("_id", None)
-
-        result = users_collection.update_one(
-            {
-                "_id": ObjectId(user_id),
-                "username": username
-            },
-            {
-                "$set": data
-            }
-        )
-
-        if result.matched_count > 0:
-            return JsonResponse({
-                "message": "Profile Updated Successfully"
-            }, status=200)
-
-        return JsonResponse({
-            "message": "User not found"
-        }, status=404)
-
-    except json.JSONDecodeError:
-        return JsonResponse({
-            "error": "Invalid JSON data"
-        }, status=400)
 
     except Exception as e:
         return JsonResponse({
