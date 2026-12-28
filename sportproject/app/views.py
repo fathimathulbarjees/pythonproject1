@@ -414,7 +414,86 @@ def profile(request, username):
             "error": str(e)
         }, status=500)
 
+# PROFILE UPDATE
+@csrf_exempt
+def profile_update(request, username):
 
+    # Check login
+    user_id = request.session.get("user_id")
+
+    if not user_id:
+        return JsonResponse({
+            "error": "Please login first"
+        }, status=401)
+
+    # Check same user
+    if request.session.get("username") != username:
+        return JsonResponse({
+            "error": "You can update only your own profile"
+        }, status=403)
+
+    # Check method
+    if request.method not in ["PUT", "POST"]:
+        return JsonResponse({
+            "error": "PUT method required"
+        }, status=405)
+
+    try:
+        data = json.loads(request.body)
+
+        allowed_fields = [
+            "email",
+            "gender",
+            "phone_number",
+            "place",
+            "address"
+        ]
+
+        update_data = {}
+
+        for field in allowed_fields:
+            if field in data:
+                update_data[field] = data[field]
+
+        # Password update
+        if data.get("password"):
+            update_data["password"] = make_password(data["password"])
+
+        if not update_data:
+            return JsonResponse({
+                "error": "No valid fields to update"
+            }, status=400)
+
+        # Check duplicate email
+        if "email" in update_data:
+            existing_email = users_collection.find_one({
+                "email": update_data["email"],
+                "username": {"$ne": username}
+            })
+
+            if existing_email:
+                return JsonResponse({
+                    "error": "Email already exists"
+                }, status=400)
+
+        result = users_collection.update_one(
+            {"username": username},
+            {"$set": update_data}
+        )
+
+        if result.matched_count == 0:
+            return JsonResponse({
+                "error": "User not found"
+            }, status=404)
+
+        return JsonResponse({
+            "message": "Profile updated successfully"
+        }, status=200)
+
+    except Exception as e:
+        return JsonResponse({
+            "error": str(e)
+        }, status=400)
 
 def check_owner_role(request):
 
