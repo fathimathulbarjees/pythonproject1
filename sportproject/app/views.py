@@ -927,6 +927,263 @@ def upload_venue_photos(request):
             "error": str(e)
         }, status=500)
         
+
+        
+
+@csrf_exempt
+def edit_venue_photos(request):
+
+    # 1. Check login
+    user_id = request.session.get("user_id")
+
+    if not user_id:
+        return JsonResponse({
+            "error": "Please login first"
+        }, status=401)
+
+    # 2. Check Owner role
+    if not check_owner_role(request):
+        return JsonResponse({
+            "error": "Only Owner can edit photos"
+        }, status=403)
+
+    # 3. Check POST method
+    if request.method != "POST":
+        return JsonResponse({
+            "error": "POST method required"
+        }, status=405)
+
+    try:
+        # 4. Get Venue ID
+        venue_id = request.POST.get("venue_id")
+
+        if not venue_id:
+            return JsonResponse({
+                "error": "Venue ID is required"
+            }, status=400)
+
+        if not ObjectId.is_valid(venue_id):
+            return JsonResponse({
+                "error": "Invalid Venue ID"
+            }, status=400)
+
+        # 5. Get one old photo URL
+        old_photo = request.POST.get("old_photo")
+
+        if not old_photo:
+            return JsonResponse({
+                "error": "Old photo is required"
+            }, status=400)
+
+        # 6. Check venue belongs to owner
+        venue = venues_collection.find_one({
+            "_id": ObjectId(venue_id),
+            "owner_id": user_id
+        })
+
+        if not venue:
+            return JsonResponse({
+                "error": "Venue not found"
+            }, status=404)
+
+        existing_photos = venue.get("photos", [])
+
+        # 7. Check old photo exists
+        if old_photo not in existing_photos:
+            return JsonResponse({
+                "error": "Old photo not found"
+            }, status=404)
+
+        # 8. Get one new photo
+        new_photo = request.FILES.get("photo")
+
+        if not new_photo:
+            return JsonResponse({
+                "error": "Please upload a new photo"
+            }, status=400)
+
+        # 9. Validate image type
+        if new_photo.content_type not in [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ]:
+            return JsonResponse({
+                "error": "Only JPG, PNG and WEBP images are allowed"
+            }, status=400)
+
+        # 10. Create storage
+        upload_path = os.path.join(
+            settings.MEDIA_ROOT,
+            "venue_photos"
+        )
+
+        os.makedirs(upload_path, exist_ok=True)
+
+        storage = FileSystemStorage(
+            location=upload_path,
+            base_url="/media/venue_photos/"
+        )
+
+        # 11. Save new photo
+        filename = storage.save(
+            new_photo.name,
+            new_photo
+        )
+
+        new_photo_url = request.build_absolute_uri(
+            "/media/venue_photos/" + filename
+        )
+
+        # 12. Replace only selected photo
+        updated_photos = [
+            new_photo_url if photo == old_photo else photo
+            for photo in existing_photos
+        ]
+
+        # 13. Update MongoDB
+        result = venues_collection.update_one(
+            {
+                "_id": ObjectId(venue_id),
+                "owner_id": user_id
+            },
+            {
+                "$set": {
+                    "photos": updated_photos
+                }
+            }
+        )
+
+        if result.modified_count != 1:
+            storage.delete(filename)
+
+            return JsonResponse({
+                "error": "Photo update failed"
+            }, status=500)
+
+        # 14. Delete old photo file
+        old_filename = os.path.basename(
+            old_photo.split("?")[0]
+        )
+
+        storage.delete(old_filename)
+
+        return JsonResponse({
+            "message": "Venue photo updated successfully",
+            "photos": updated_photos
+        }, status=200)
+
+    except Exception as e:
+        return JsonResponse({
+            "error": str(e)
+        }, status=500)
+
+@csrf_exempt
+def delete_venue_photos(request):
+
+    # 1. Check login
+    user_id = request.session.get("user_id")
+
+    if not user_id:
+        return JsonResponse({
+            "error": "Please login first"
+        }, status=401)
+
+    # 2. Check Owner role
+    if not check_owner_role(request):
+        return JsonResponse({
+            "error": "Only Owner can delete photos"
+        }, status=403)
+
+    # 3. Check DELETE method
+    if request.method != "DELETE":
+        return JsonResponse({
+            "error": "DELETE method required"
+        }, status=405)
+
+    try:
+        # 4. Get data
+        data = json.loads(request.body)
+
+        venue_id = data.get("venue_id")
+        photo_urls = data.get("photo_urls")
+
+        if not venue_id:
+            return JsonResponse({
+                "error": "Venue ID is required"
+            }, status=400)
+
+        if not ObjectId.is_valid(venue_id):
+            return JsonResponse({
+                "error": "Invalid Venue ID"
+            }, status=400)
+
+        if not isinstance(photo_urls, list) or not photo_urls:
+            return JsonResponse({
+                "error": "Please provide photo URLs"
+            }, status=400)
+
+        # 5. Check venue belongs to owner
+        venue = venues_collection.find_one({
+            "_id": ObjectId(venue_id),
+            "owner_id": user_id
+        })
+
+        if not venue:
+            return JsonResponse({
+                "error": "Venue not found"
+            }, status=404)
+
+        existing_photos = venue.get("photos", [])
+
+        # 6. Check requested photos belong to this venue
+        if not all(photo in existing_photos for photo in photo_urls):
+            return JsonResponse({
+                "error": "One or more photos not found"
+            }, status=404)
+
+        # 7. Delete files from storage
+        storage = FileSystemStorage(
+            location=os.path.join(
+                settings.MEDIA_ROOT,
+                "venue_photos"
+            )
+        )
+
+        for photo_url in photo_urls:
+            filename = os.path.basename(
+                photo_url.split("?")[0]
+            )
+            storage.delete(filename)
+
+        # 8. Remove URLs from MongoDB
+        venues_collection.update_one(
+            {
+                "_id": ObjectId(venue_id),
+                "owner_id": user_id
+            },
+            {
+                "$pull": {
+                    "photos": {
+                        "$in": photo_urls
+                    }
+                }
+            }
+        )
+
+        return JsonResponse({
+            "message": "Venue photos deleted successfully",
+            "deleted_photos": photo_urls
+        }, status=200)
+
+    except Exception as e:
+        return JsonResponse({
+            "error": str(e)
+        }, status=500)        
+        
+        
+        
+        
         
 @csrf_exempt
 def owner_dashboard(request):
@@ -973,4 +1230,4 @@ def owner_dashboard(request):
     except Exception as e:
         return JsonResponse({
             "error": str(e)
-        }, status=500)
+        }, status=500)        
