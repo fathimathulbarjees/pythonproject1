@@ -353,9 +353,6 @@ def login(request):
         return JsonResponse({
             "error": str(e)
         }, status=500)
-
-
-
 # LOGOUT
 @csrf_exempt
 def logout(request):
@@ -374,7 +371,7 @@ def logout(request):
         return JsonResponse({
             "message": "Logout Successfully",
             "username": username
-        })
+        }, status=200)
 
     return JsonResponse({
         "message": "User Not Logged In"
