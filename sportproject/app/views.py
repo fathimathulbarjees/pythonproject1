@@ -1270,7 +1270,7 @@ def owner_dashboard(request):
 
         # 8. Return dashboard
         return JsonResponse({
-            "message": "Owner Dashboard fetched successfully",
+            # "message": "Owner Dashboard fetched successfully",
             "total_venues": total_venues,
             "total_courts": total_courts,
             "venues": venue_list
